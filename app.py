@@ -38,7 +38,8 @@ exam = st.radio("الاختبار", df.exam.unique(), horizontal=True)
 df = df[df.exam == exam].copy()
 df["pass_rate"] = (df.passed / df.sat * 100).round(1)
 df["avg_pct"] = (pd.to_numeric(df["avg"]) / df["max"] * 100).round(1)
-df["label"] = df["name"] + " (" + df["code"] + ")"
+df["label"] = df["name"] + " - " + df["teacher"]
+df["chart_label"] = "\u200f" + df["name"] + "\u200f<br>\u200f" + df["teacher"] + "\u200f"
 
 def show(fig, h=380):
     fig.update_layout(height=h, margin=dict(l=10, r=10, t=50, b=10),
@@ -47,11 +48,11 @@ def show(fig, h=380):
 
 def bars(col, title, color):
     d = df.dropna(subset=[col]).sort_values(col)
-    fig = px.bar(d, x=col, y="label", orientation="h", text=col, title=title,
+    fig = px.bar(d, x=col, y="chart_label", orientation="h", text=col, title=title,
                  color_discrete_sequence=[color])
     fig.update_traces(texttemplate="%{text:.1f}%")
     fig.update_layout(xaxis_range=[0, 112], xaxis_title=None, yaxis_title=None)
-    show(fig, 430)
+    show(fig, 580)
 
 t1, t2, t3, t4 = st.tabs(["نظرة عامة", "البرنامج والطالبات", "المقررات", "خطة التحسين"])
 
@@ -61,7 +62,7 @@ with t1:
     c[1].metric("نسبة النجاح الموزونة", f"{df.passed.sum() / df.sat.sum() * 100:.1f}%")
     c[2].metric("متوسط أداء المقررات", f"{df.avg_pct.mean():.1f}%")
     c[3].metric("حالات دون درجة النجاح", int((df.sat - df.passed).sum()))
-    st.caption("نسبة النجاح = الناجحات ÷ المختبرات.")
+    st.caption("نسبة النجاح = الناجحات ÷ المختبرات. الأعداد حالات في المقررات وليست طالبات دون تكرار.")
     bars("pass_rate", "نسبة النجاح حسب المقرر", GREEN)
     bars("avg_pct", "متوسط الدرجات (%)", GOLD)
     st.caption("لا يظهر متوسط مهارات الاتصال لأنه قيد التحقق.")
@@ -106,4 +107,4 @@ with t4:
         columns={"label": "المقرر", "weak": "جانب القصور", "action": "الإجراء"})
     st.table(plan.set_index("المقرر"))
     st.download_button("تنزيل بيانات المقررات CSV",
-        df.drop(columns="label").to_csv(index=False).encode("utf-8-sig"), "unit_courses.csv")
+        df.drop(columns=["label", "chart_label"]).to_csv(index=False).encode("utf-8-sig"), "unit_courses.csv")
