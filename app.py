@@ -39,20 +39,26 @@ df = df[df.exam == exam].copy()
 df["pass_rate"] = (df.passed / df.sat * 100).round(1)
 df["avg_pct"] = (pd.to_numeric(df["avg"]) / df["max"] * 100).round(1)
 df["label"] = df["name"] + " - " + df["teacher"]
-df["chart_label"] = "\u200f" + df["name"] + "\u200f<br>\u200f" + df["teacher"] + "\u200f"
 
 def show(fig, h=380):
     fig.update_layout(height=h, margin=dict(l=10, r=10, t=50, b=10),
                       font_family="IBM Plex Sans Arabic", title_x=0.5)
     st.plotly_chart(fig, use_container_width=True)
 
+def html_bars(title, rows, color, top=100, unit="%"):
+    out = f'<h3>{title}</h3>'
+    for name, sub, v in rows:
+        out += ('<div style="margin:0 0 16px">'
+                '<div style="display:flex;justify-content:space-between;gap:16px;line-height:1.7">'
+                f'<div><b>{name}</b><br><small style="opacity:.75">{sub}</small></div>'
+                f'<b style="white-space:nowrap;align-self:end"><bdi>{v:g}{unit}</bdi></b></div>'
+                '<div style="background:rgba(128,128,128,.2);height:12px;border-radius:6px">'
+                f'<div style="width:{v / top * 100:.1f}%;background:{color};height:12px;border-radius:6px"></div></div></div>')
+    st.markdown(out, unsafe_allow_html=True)
+
 def bars(col, title, color):
-    d = df.dropna(subset=[col]).sort_values(col)
-    fig = px.bar(d, x=col, y="chart_label", orientation="h", text=col, title=title,
-                 color_discrete_sequence=[color])
-    fig.update_traces(texttemplate="%{text:.1f}%")
-    fig.update_layout(xaxis_range=[0, 112], xaxis_title=None, yaxis_title=None)
-    show(fig, 580)
+    d = df.dropna(subset=[col]).sort_values(col, ascending=False)
+    html_bars(title, zip(d["name"], d["teacher"], d[col]), color)
 
 t1, t2, t3, t4 = st.tabs(["نظرة عامة", "البرنامج والطالبات", "المقررات", "خطة التحسين"])
 
@@ -79,10 +85,9 @@ with t2:
         show(go.Figure(go.Pie(labels=list(status), values=list(status.values()), hole=.62,
              marker_colors=[GREEN, RED, GOLD, GREY])).update_layout(title="حالة المستجدات"))
     with b:
-        grad = pd.DataFrame({"البرنامج": ["إدارة الأعمال", "المشاريع السياحية والترفيه", "التسويق الإلكتروني"],
-                             "العدد": [1, 1, 5]})
-        show(px.bar(grad, x="البرنامج", y="العدد", text="العدد",
-             title="المتوقع تخرجهن نهاية الفصل (7)", color_discrete_sequence=[GREEN]))
+        html_bars("المتوقع تخرجهن نهاية الفصل (7)",
+                  [("إدارة الأعمال", "", 1), ("المشاريع السياحية والترفيه", "", 1),
+                   ("التسويق الإلكتروني", "", 5)], GREEN, top=5, unit="")
 
 with t3:
     r = df[df.label == st.selectbox("اختر المقرر", df.label)].iloc[0]
@@ -107,4 +112,4 @@ with t4:
         columns={"label": "المقرر", "weak": "جانب القصور", "action": "الإجراء"})
     st.table(plan.set_index("المقرر"))
     st.download_button("تنزيل بيانات المقررات CSV",
-        df.drop(columns=["label", "chart_label"]).to_csv(index=False).encode("utf-8-sig"), "unit_courses.csv")
+        df.drop(columns="label").to_csv(index=False).encode("utf-8-sig"), "unit_courses.csv")
